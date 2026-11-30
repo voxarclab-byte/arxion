@@ -15,6 +15,7 @@ test("numbers must come from the abstract", () => {
 test("field checks enforce limits, hype and links", () => {
   assert.equal(checkFields({ headline: "Agents rarely ask users" }, LIMITS, abstract).ok, true);
   assert.equal(checkFields({ headline: "A groundbreaking agent result" }, LIMITS, abstract).ok, false);
+  assert.equal(checkFields({ why: "Exposes a major flaw" }, LIMITS, abstract).ok, false);
   assert.equal(checkFields({ why: "See https://x.y" }, LIMITS, abstract).ok, false);
   assert.equal(checkFields({ keyResult: "State-of-the-art at 70.0%" }, LIMITS, abstract).ok, false);
   assert.equal(checkFields({ headline: "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen" }, LIMITS, abstract).ok, false);
@@ -22,7 +23,7 @@ test("field checks enforce limits, hype and links", () => {
 
 test("evidence labels", () => {
   assert.equal(checkEvidence("established", abstract).status, "promising");
-  assert.equal(checkEvidence("established", "We prove a theorem").status, "established");
+  assert.equal(checkEvidence("established", "We prove a theorem").status, "promising");
   assert.equal(checkEvidence("bogus", abstract).status, "unassessed");
 });
 

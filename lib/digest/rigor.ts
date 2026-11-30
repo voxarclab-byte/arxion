@@ -2,7 +2,7 @@ import type { EvidenceStatus } from "../types";
 
 export const LIMITS = { headline: 14, keyResult: 30, method: 26, why: 26, limits: 26, result: 30, caveat: 20 } as const;
 
-const HYPE = /\b(groundbreaking|revolutionary|revolutioni[sz]e\w*|breakthrough\w*|game[- ]chang\w*|unprecedented|remarkabl\w*|stunning|paradigm[- ]shift\w*|incredibl\w*|astonishing)\b/i;
+const HYPE = /\b(groundbreaking|revolutionary|revolutioni[sz]e\w*|breakthrough\w*|game[- ]chang\w*|unprecedented|remarkabl\w*|stunning|paradigm[- ]shift\w*|incredibl\w*|astonishing|major|significantly|dramatically|massive\w*|huge|vastly|crucial)\b/i;
 const SOTA = /\b(state[- ]of[- ]the[- ]art|sota)\b/i;
 const NUMBER = /\d+(?:,\d{3})*(?:\.\d+)?/g;
 
@@ -46,12 +46,13 @@ export function checkFields(fields: Record<string, string>, limits: Record<strin
 
 const STATUSES: EvidenceStatus[] = ["established", "promising", "preliminary", "speculative", "unassessed"];
 
-/** Evidence must be a known label; "established" needs a proof-type claim in the abstract. */
-export function checkEvidence(value: unknown, source: string): { status: EvidenceStatus; note?: string } {
+/**
+ * Evidence must be a known label. An abstract-only reading never earns "established":
+ * it is capped at "promising" so the digest does not overstate what was checked.
+ */
+export function checkEvidence(value: unknown, _source?: string): { status: EvidenceStatus; note?: string } {
   const status = STATUSES.includes(value as EvidenceStatus) ? (value as EvidenceStatus) : "unassessed";
-  if (status === "established" && !/\b(prove|proof|theorem|guarantee)/i.test(source)) {
-    return { status: "promising", note: "established downgraded to promising (no proof-type claim in abstract)" };
-  }
+  if (status === "established") return { status: "promising", note: "established capped at promising (abstract-only reading)" };
   return { status };
 }
 

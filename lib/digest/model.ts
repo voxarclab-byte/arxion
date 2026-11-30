@@ -3,11 +3,11 @@ import { getAiConfig } from "../ai";
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** One JSON-returning chat call to the configured OpenAI-compatible provider (Gemini free tier in production). */
-export async function chatJson(system: string, user: string, timeoutMs = 120_000): Promise<unknown> {
+export async function chatJson(system: string, user: string, timeoutMs = 120_000, model?: string): Promise<unknown> {
   const config = getAiConfig();
   if (!config) throw new Error("No AI key is configured, so Arxion will not write a digest.");
   const body = {
-    model: config.model,
+    model: model || config.model,
     temperature: 0.2,
     messages: [
       { role: "system", content: system },
@@ -45,4 +45,17 @@ export async function chatJson(system: string, user: string, timeoutMs = 120_000
 
 export function modelName(): string {
   return getAiConfig()?.model ?? "none";
+}
+
+/** Optional stronger model for ranking/writing (ARXION_DIGEST_MODEL); falls back to ARXION_MODEL if it fails. */
+export async function chatJsonPreferred(system: string, user: string, timeoutMs = 120_000): Promise<{ json: unknown; model: string }> {
+  const preferred = process.env.ARXION_DIGEST_MODEL;
+  if (preferred) {
+    try {
+      return { json: await chatJson(system, user, timeoutMs, preferred), model: preferred };
+    } catch {
+      // Fall through to the default model.
+    }
+  }
+  return { json: await chatJson(system, user, timeoutMs), model: modelName() };
 }

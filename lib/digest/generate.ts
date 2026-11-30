@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Paper } from "../types";
 import { fetchCandidates, fetchLabPosts, resolves } from "./collect";
-import { chatJson, modelName } from "./model";
+import { chatJsonPreferred } from "./model";
 import { authorsShort, checkEvidence, checkFields, LIMITS, linksIn } from "./rigor";
 import { listingWindow, longDate } from "./time";
 import type { DailyDigest, DigestItem, NotableItem } from "./types";
@@ -75,15 +75,40 @@ export async function generateDigest(date: string, options: GenerateOptions = {}
   if (papers.length < 10) throw new Error(`Only ${papers.length} arXiv papers found for ${window.label}; not writing a digest.`);
   const byId = new Map(papers.map((paper) => [paper.id, paper]));
 
-  // 1) Rank a pre-filtered shortlist.
+  // 1) Rank in two rounds: chunks of the pre-filtered shortlist (short snippets), then finalists with full abstracts.
+  const models = new Set<string>();
+  const clean = (id: string) => id.replace(/^arxiv:/i, "").replace(/v\d+$/, "");
   const shortlist = prefilter(papers);
-  const listing = shortlist
-    .map((paper) => `${paper.id} | ${paper.title.replace(/\s+/g, " ")} | ${paper.abstract.replace(/\s+/g, " ").slice(0, 220)}`)
-    .join("\n");
-  const ranked = pickSchema.parse(
-    await chatJson(RANK_SYSTEM, `Pick the 16 most important papers, best first. Return {"picks":[{"id":"<arXiv id>"}]}.\n\n${listing}`),
-  );
-  const picks = [...new Set(ranked.picks.map((pick) => pick.id.replace(/^arxiv:/i, "").replace(/v\d+$/, "")))].filter((id) => byId.has(id)).slice(0, 16);
+  const chunks: Paper[][] = [];
+  for (let i = 0; i < shortlist.length; i += 140) chunks.push(shortlist.slice(i, i + 140));
+  const finalists: string[] = [];
+  for (const chunk of chunks) {
+    const listing = chunk
+      .map((paper) => `${paper.id} | ${paper.title.replace(/\s+/g, " ")} | ${paper.abstract.replace(/\s+/g, " ").slice(0, 260)}`)
+      .join("\n");
+    try {
+      const round = await chatJsonPreferred(RANK_SYSTEM, `Pick the 10 most important papers in this list, best first. Return {"picks":[{"id":"<arXiv id>"}]}.\n\n${listing}`);
+      models.add(round.model);
+      for (const pick of pickSchema.parse(round.json).picks) {
+        const id = clean(pick.id);
+        if (byId.has(id) && !finalists.includes(id)) finalists.push(id);
+      }
+    } catch (error) {
+      log(`rank chunk failed: ${error instanceof Error ? error.message : "error"}`);
+    }
+  }
+  log(`finalists=${finalists.length}`);
+  if (finalists.length < 6) throw new Error("The model picked too few valid arXiv ids; not writing a digest.");
+  const finalListing = finalists
+    .map((id) => {
+      const paper = byId.get(id)!;
+      return `${id} | ${paper.title.replace(/\s+/g, " ")} | ${paper.abstract.replace(/\s+/g, " ")}`;
+    })
+    .join("\n\n");
+  const finalRound = await chatJsonPreferred(RANK_SYSTEM, `Rank the 14 most important of these finalists for today's digest, best first. Return {"picks":[{"id":"<arXiv id>"}]}.\n\n${finalListing}`);
+  models.add(finalRound.model);
+  const ranked = pickSchema.parse(finalRound.json);
+  const picks = [...new Set(ranked.picks.map((pick) => clean(pick.id)))].filter((id) => finalists.includes(id)).slice(0, 14);
   log(`picked=${picks.length}`);
   if (picks.length < 6) throw new Error("The model picked too few valid arXiv ids; not writing a digest.");
 
@@ -94,14 +119,14 @@ export async function generateDigest(date: string, options: GenerateOptions = {}
       return `ID: ${id}\nTITLE: ${paper.title}\nABSTRACT: ${paper.abstract}\nCOMMENT: ${paper.comment ?? "none"}`;
     })
     .join("\n\n---\n\n");
-  const written = writeSchema.parse(
-    await chatJson(
+  const writeRound = await chatJsonPreferred(
       WRITE_SYSTEM,
-      `Write 8 main items (most important first) and up to 6 notable mentions from the remaining papers. Use each ID once.
+      `Write 8 main items (keep the given order of importance) and up to 6 notable mentions from the remaining papers. Use each ID once.
 Return {"items":[{"id","headline","keyResult","method","why","limits","evidence"}],"notable":[{"id","result","caveat"}]}.\n\n${dossier}`,
       150_000,
-    ),
   );
+  models.add(writeRound.model);
+  const written = writeSchema.parse(writeRound.json);
 
   // 3) Rigor checks: ids from the candidate set, numbers from the abstract, word limits, no hype, metadata from arXiv.
   const dropped: { id: string; reason: string }[] = [];
@@ -198,7 +223,7 @@ Return {"items":[{"id","headline","keyResult","method","why","limits","evidence"
     items,
     notable,
     labs: { checked: labs.checked, failed: labs.failed, posts, line: line + failedNote },
-    model: modelName(),
+    model: [...models].join(" + "),
     generatedAt: generatedAt.toISOString(),
     rigor: { dropped, numbersChecked, linksChecked, notes },
   };
