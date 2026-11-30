@@ -20,7 +20,7 @@ export async function chatJson(system: string, user: string, timeoutMs = 120_000
     const response = await fetch(`${config.base}/chat/completions`, {
       method: "POST",
       headers: { Authorization: `Bearer ${config.key}`, "Content-Type": "application/json" },
-      body: JSON.stringify(attempt === 2 && attempts === 3 ? { ...body, response_format: undefined } : body),
+      body: JSON.stringify(attempts > 1 && attempt === attempts - 1 ? { ...body, response_format: undefined } : body),
       signal: AbortSignal.timeout(timeoutMs),
     });
     if (response.ok) {
@@ -36,7 +36,8 @@ export async function chatJson(system: string, user: string, timeoutMs = 120_000
     }
     // Never echo provider bodies wholesale: they can include request details.
     lastError = `Model request failed (${response.status})`;
-    if (attempts === 1) break;
+    // Quick mode (preferred models): no waiting on quota; retry a 400 once without JSON mode.
+    if (attempts < 3 && response.status !== 400) break;
     if (response.status === 429 || response.status >= 500) await sleep(15_000 * (attempt + 1));
     else if (attempt === 0 && response.status === 400) continue;
     else break;
@@ -65,7 +66,7 @@ export async function chatJsonPreferred(
     .filter(Boolean);
   for (const model of preferred) {
     try {
-      return { json: await chatJson(system, user, timeoutMs, model, 1), model };
+      return { json: await chatJson(system, user, timeoutMs, model, 2), model };
     } catch (error) {
       log?.(`preferred model ${model} unavailable: ${error instanceof Error ? error.message : "error"}`);
     }

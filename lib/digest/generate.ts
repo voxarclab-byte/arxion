@@ -137,7 +137,11 @@ Use ONLY facts and numbers stated in the given abstract. Do not change the meani
 const cleanId = (id: string) => id.replace(/^arxiv:/i, "").replace(/v\d+$/, "");
 
 export async function generateDigest(date: string, options: GenerateOptions = {}): Promise<DailyDigest> {
-  const log = options.log ?? (() => {});
+  const runLog: string[] = [];
+  const log = (line: string) => {
+    runLog.push(line);
+    options.log?.(line);
+  };
   const window = listingWindow(date, options.catchUp ?? false);
   const generatedAt = new Date();
   const [papers, labs] = await Promise.all([
@@ -373,6 +377,6 @@ Return {"items":[{"id","headline","keyResult","method","why","limits","evidence"
     labs: { checked: labs.checked, failed: labs.failed, posts, line: line + failedNote },
     model: [...models].join(" + "),
     generatedAt: generatedAt.toISOString(),
-    rigor: { dropped, numbersChecked, linksChecked, notes },
+    rigor: { dropped, numbersChecked, linksChecked, notes, log: runLog },
   };
 }

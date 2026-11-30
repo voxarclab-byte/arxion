@@ -41,5 +41,5 @@ export type DailyDigest = {
   labs: { checked: string[]; failed: string[]; posts: LabPost[]; line: string };
   model: string;
   generatedAt: string;
-  rigor: { dropped: { id: string; reason: string }[]; numbersChecked: number; linksChecked: number; notes: string[] };
+  rigor: { dropped: { id: string; reason: string }[]; numbersChecked: number; linksChecked: number; notes: string[]; log?: string[] };
 };

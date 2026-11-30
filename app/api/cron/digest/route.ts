@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { generateDigest } from "@/lib/digest/generate";
 import { readDigest, saveDigest } from "@/lib/digest/store";
 import { isWeekday, previousWeekday, torontoDate } from "@/lib/digest/time";
@@ -27,10 +28,21 @@ export async function GET(request: Request) {
   }
   const started = Date.now();
   const log: string[] = [];
+  // Catch up one listing when the previous weekday has no digest (first run, or a failed day).
+  const catchParam = url.searchParams.get("catchup");
+  const catchUp = catchParam === "1" ? true : catchParam === "0" ? false : !(await readDigest(previousWeekday(date)));
+  if (url.searchParams.get("background") === "1") {
+    // Manual runs: answer at once and finish after the response (the result lands in storage, see /api/digest).
+    after(async () => {
+      try {
+        await saveDigest(await generateDigest(date, { catchUp }));
+      } catch (error) {
+        console.error("digest generation failed", error instanceof Error ? error.message : "error");
+      }
+    });
+    return Response.json({ ok: true, status: "started", date, catchUp });
+  }
   try {
-    // Catch up one listing when the previous weekday has no digest (first run, or a failed day).
-    const catchParam = url.searchParams.get("catchup");
-    const catchUp = catchParam === "1" ? true : catchParam === "0" ? false : !(await readDigest(previousWeekday(date)));
     const digest = await generateDigest(date, { log: (line) => log.push(line), catchUp });
     const stored = await saveDigest(digest);
     return Response.json({
