@@ -3,6 +3,7 @@
 import type { FeedResult, ReadingResult } from "@/lib/types";
 import { formatWhen } from "@/lib/text";
 import { DigestFields, Provenance } from "./cards";
+import { RetryProblem } from "./retry";
 import { PageHeader, StatusNote, TextLink } from "./ui";
 
 export function DigestView({ feed, readings }: { feed: FeedResult; readings: Record<string, ReadingResult> }) {
@@ -10,7 +11,7 @@ export function DigestView({ feed, readings }: { feed: FeedResult; readings: Rec
     return (
       <div>
         <PageHeader kicker="Daily digest" title="Today’s reading" lede="A short list, each item with a summary, a limit, an evidence label, and a source." />
-        <StatusNote>{feed.error}</StatusNote>
+        <RetryProblem busy={feed.busy} message={feed.error} />
       </div>
     );
   }
@@ -70,15 +71,15 @@ export function WeekView({
         <Stat label="Papers matched, the 7 days before" value={priorTotal} />
       </div>
       <section className="mt-8">
-        <h2 className="font-serif text-3xl">Phrases that took a larger share</h2>
+        <h2 className="section-title">Phrases that took a larger share</h2>
         <p className="mt-2 text-soft">{rising.length ? rising.join(", ") : "No phrase cleared the bar for a rise in this sample."}</p>
       </section>
       <section className="mt-6">
-        <h2 className="font-serif text-3xl">Phrases that took a smaller share</h2>
+        <h2 className="section-title">Phrases that took a smaller share</h2>
         <p className="mt-2 text-soft">{fading.length ? fading.join(", ") : "No phrase cleared the bar for a drop in this sample."}</p>
       </section>
       <section className="mt-8 space-y-5">
-        <h2 className="font-serif text-3xl">Papers to open</h2>
+        <h2 className="section-title">Papers to open</h2>
         {feed.papers.slice(0, 6).map((paper) => (
           <DigestFields key={paper.id} paper={paper} />
         ))}
@@ -91,7 +92,7 @@ export function WeekView({
 
 function Stat({ label, value }: { label: string; value: number | null }) {
   return (
-    <div className="rounded-3xl border border-line bg-card p-5">
+    <div className="surface p-5">
       <p className="text-sm font-bold text-muted">{label}</p>
       <p className="mt-2 font-serif text-4xl">{value === null ? "—" : value.toLocaleString("en-US")}</p>
     </div>

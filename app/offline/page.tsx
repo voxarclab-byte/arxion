@@ -1,20 +1,16 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { PageHeader } from "@/components/ui";
+import { WifiOff } from "lucide-react";
+import { ButtonLink, EmptyState } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Offline" };
 
 export default function Page() {
   return (
-    <div>
-      <PageHeader
-        kicker="Offline"
-        title="The connection dropped"
-        lede="Arxion can still open papers you saved on this device. Fresh arXiv results need the network back."
-      />
-      <Link href="/saved" className="inline-flex min-h-12 items-center rounded-full bg-teal px-5 font-bold text-white">
-        Open saved papers
-      </Link>
+    <div className="pt-4">
+      <h1 className="sr-only">Offline</h1>
+      <EmptyState icon={<WifiOff size={26} />} title="The connection dropped" action={<ButtonLink href="/saved">Open saved papers</ButtonLink>}>
+        Arxion can still open papers you saved on this device. Fresh arXiv results need the network back.
+      </EmptyState>
     </div>
   );
 }

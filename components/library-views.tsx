@@ -10,7 +10,8 @@ import { CATEGORIES } from "@/lib/domains";
 import type { Paper } from "@/lib/types";
 import { formatWhen } from "@/lib/text";
 import { useShell } from "./shell";
-import { Button, PageHeader, StatusNote } from "./ui";
+import { Bell, Bookmark, GitCompareArrows, Monitor, Moon, Sun } from "lucide-react";
+import { Button, ButtonLink, EmptyState, PageHeader, StatusNote } from "./ui";
 
 const savedListeners = new Set<() => void>();
 let savedCache: SavedPaper[] | null = null;
@@ -71,23 +72,30 @@ export function SavedView() {
     <div>
       <PageHeader kicker="Saved" title="Reading list on this device" lede="Saved papers stay in this browser or app, including when you are offline. They are not uploaded to an account." />
       {error ? <StatusNote>{error}</StatusNote> : null}
-      {rows === null ? <StatusNote>Opening your saved papers.</StatusNote> : null}
+      {rows === null ? <StatusNote tone="loading">Opening your saved papers…</StatusNote> : null}
       {rows && rows.length === 0 ? (
-        <StatusNote>Nothing saved yet. Open a paper and choose Save. It will be here later, even without a connection.</StatusNote>
+        <EmptyState
+          icon={<Bookmark size={26} />}
+          title="Nothing saved yet"
+          action={<ButtonLink href="/">See today’s papers</ButtonLink>}
+        >
+          Open any paper and tap <span className="font-bold text-ink">Save</span>. It will wait here, even without a connection.
+        </EmptyState>
       ) : null}
       <ul className="mt-6 space-y-3">
         {(rows ?? []).map((paper) => (
-          <li key={paper.id} className="rounded-3xl border border-line bg-card p-4">
-            <Link href={`/paper/${paper.id}`} className="font-serif text-2xl">{paper.title}</Link>
+          <li key={paper.id} className="surface p-4">
+            <Link href={`/paper/${paper.id}`} className="card-title block hover:text-link">{paper.title}</Link>
             <p className="mt-1 text-sm text-muted">Saved {formatWhen(paper.savedAt)} · {paper.authors.slice(0, 2).join(", ")}</p>
             <p className="mt-3 line-clamp-3 text-soft">{paper.abstract}</p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" className="min-h-11 rounded-full border border-line px-3 font-bold" onClick={() => toggleCompare(paper.id)}>
+              <Link href={`/paper/${paper.id}`} className="btn btn-secondary">Open</Link>
+              <button type="button" className="btn btn-ghost" aria-pressed={compare.includes(paper.id)} onClick={() => toggleCompare(paper.id)}>
                 {compare.includes(paper.id) ? "Selected" : "Compare"}
               </button>
               <button
                 type="button"
-                className="min-h-11 rounded-full px-3 font-bold text-link"
+                className="btn btn-ghost text-[var(--speculative)]"
                 onClick={async () => {
                   await removePaper(paper.id);
                   toast("Removed from this device");
@@ -124,25 +132,30 @@ export function AlertsView() {
         }}
       >
         <label className="font-bold" htmlFor="alert-type">Kind</label>
-        <select id="alert-type" value={type} onChange={(event) => setType(event.target.value as typeof type)} className="min-h-12 rounded-2xl border border-line bg-card px-3">
+        <select id="alert-type" value={type} onChange={(event) => setType(event.target.value as typeof type)} className="field">
           <option value="keyword">Keyword</option>
           <option value="author">Author</option>
           <option value="category">Category</option>
         </select>
         {type === "category" ? (
-          <select aria-label="Category" value={value} onChange={(event) => setValue(event.target.value)} className="min-h-12 rounded-2xl border border-line bg-card px-3">
+          <select aria-label="Category" value={value} onChange={(event) => setValue(event.target.value)} className="field">
             <option value="">Choose a field</option>
             {CATEGORIES.map((category) => (
               <option key={category.id} value={category.id}>{category.plain} ({category.id})</option>
             ))}
           </select>
         ) : (
-          <input aria-label={type === "author" ? "Author" : "Keyword"} value={value} onChange={(event) => setValue(event.target.value)} className="min-h-12 rounded-2xl border border-line bg-card px-4" placeholder={type === "author" ? "Author name" : "Word or phrase"} />
+          <input aria-label={type === "author" ? "Author" : "Keyword"} value={value} onChange={(event) => setValue(event.target.value)} className="field" placeholder={type === "author" ? "Author name" : "Word or phrase"} />
         )}
         <Button type="submit">Add alert</Button>
       </form>
       <ul className="mt-6 space-y-2">
-        {alerts.length === 0 ? <li className="text-soft">No alerts yet.</li> : null}
+        {alerts.length === 0 ? (
+          <li className="surface-quiet flex items-start gap-3 px-4 py-4 text-soft">
+            <Bell size={20} className="mt-0.5 flex-none text-link" aria-hidden />
+            <span><span className="block font-bold text-ink">No alerts yet</span>Add a word, an author, or a field above. Arxion checks it each time you open Today or Papers.</span>
+          </li>
+        ) : null}
         {alerts.map((rule) => (
           <li key={rule.id} className="flex items-center justify-between gap-3 rounded-2xl border border-line px-4 py-3">
             <span><span className="font-bold capitalize">{rule.type}.</span> {rule.value}</span>
@@ -181,32 +194,37 @@ export function SettingsView() {
   return (
     <div>
       <PageHeader kicker="Settings" title="This device" lede="Arxion does not create an account in this version. Interests, alerts, and saved papers stay here." />
-      <fieldset className="space-y-3">
-        <legend className="font-bold">Appearance</legend>
-        {(["system", "light", "dark"] as const).map((theme) => (
-          <label key={theme} className="flex min-h-11 items-center gap-3">
-            <input type="radio" name="theme" checked={prefs.theme === theme} onChange={() => updatePrefs({ theme })} />
-            <span className="capitalize">{theme}</span>
-          </label>
-        ))}
+      <fieldset className="surface p-2">
+        <legend className="sr-only">Appearance</legend>
+        <p className="px-3 pb-1 pt-2 text-[0.75rem] font-bold uppercase tracking-[0.12em] text-muted" aria-hidden>Appearance</p>
+        <div className="grid grid-cols-3 gap-1 p-1">
+          {(["system", "light", "dark"] as const).map((theme) => (
+            <label key={theme} className={`flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-md)] border-2 font-bold capitalize ${prefs.theme === theme ? "border-teal bg-teal-soft text-link" : "border-transparent hover:bg-teal-soft"}`}>
+              <input type="radio" name="theme" className="sr-only" checked={prefs.theme === theme} onChange={() => updatePrefs({ theme })} />
+              {theme === "system" ? <Monitor size={18} aria-hidden /> : theme === "light" ? <Sun size={18} aria-hidden /> : <Moon size={18} aria-hidden />}
+              {theme}
+            </label>
+          ))}
+        </div>
       </fieldset>
-      <fieldset className="mt-6 space-y-3">
-        <legend className="font-bold">Reading</legend>
-        <label className="flex min-h-11 items-center gap-3">
+      <fieldset className="surface mt-5 p-2">
+        <legend className="sr-only">Reading</legend>
+        <p className="px-3 pb-1 pt-2 text-[0.75rem] font-bold uppercase tracking-[0.12em] text-muted" aria-hidden>Reading</p>
+        <label className="choice-row">
           <input type="checkbox" checked={prefs.mode === "expert"} onChange={(event) => updatePrefs({ mode: event.target.checked ? "expert" : "simple", explain: !event.target.checked })} />
-          Expert mode
+          <span><span className="block font-bold">Expert mode</span><span className="block text-sm text-muted">Full abstracts, authors, citations and BibTeX first.</span></span>
         </label>
-        <label className="flex min-h-11 items-center gap-3">
+        <label className="choice-row">
           <input type="checkbox" checked={prefs.explain} onChange={(event) => updatePrefs({ explain: event.target.checked })} />
-          Explain simply, with glossary
+          <span><span className="block font-bold">Explain simply, with glossary</span><span className="block text-sm text-muted">Shorter lines; tap dotted words for a plain definition.</span></span>
         </label>
-        <label className="flex min-h-11 items-center gap-3">
+        <label className="choice-row">
           <input type="checkbox" checked={prefs.haptics} onChange={(event) => updatePrefs({ haptics: event.target.checked })} />
-          Light haptic tap when saving
+          <span><span className="block font-bold">Light haptic tap when saving</span><span className="block text-sm text-muted">Phones and tablets only.</span></span>
         </label>
       </fieldset>
-      <section className="mt-6">
-        <h2 className="font-bold">Interests</h2>
+      <section className="mt-8">
+        <h2 className="section-title">Interests</h2>
         <div className="mt-3 flex flex-wrap gap-2">
           {INTERESTS.map((interest) => {
             const on = prefs.interests.includes(interest.id);
@@ -215,7 +233,7 @@ export function SettingsView() {
                 key={interest.id}
                 type="button"
                 aria-pressed={on}
-                className={`min-h-11 rounded-full px-3 font-bold ${on ? "bg-teal text-white" : "border border-line"}`}
+                className="chip" data-on={on}
                 onClick={() =>
                   updatePrefs({
                     interests: on ? prefs.interests.filter((id) => id !== interest.id) : [...prefs.interests, interest.id],
@@ -230,13 +248,13 @@ export function SettingsView() {
         </div>
         <p className="mt-2 text-sm text-muted">None selected means the whole tracked set.</p>
       </section>
-      <section className="mt-6">
-        <h2 className="font-bold">Daily reminder</h2>
+      <section className="mt-8">
+        <h2 className="section-title">Daily reminder</h2>
         <label className="mt-2 block" htmlFor="digest-hour">Hour</label>
         <input
           id="digest-hour"
           type="time"
-          className="mt-2 min-h-12 rounded-2xl border border-line bg-card px-3"
+          className="field mt-2"
           value={`${String(prefs.digestHour ?? 8).padStart(2, "0")}:00`}
           onChange={(event) => updatePrefs({ digestHour: Number(event.target.value.slice(0, 2)) })}
         />
@@ -246,8 +264,8 @@ export function SettingsView() {
         </div>
         {note ? <div className="mt-3"><StatusNote>{note}</StatusNote></div> : null}
       </section>
-      <section className="mt-8 rounded-3xl border border-line p-5">
-        <h2 className="font-serif text-2xl">Delete data on this device</h2>
+      <section className="surface mt-8 p-5">
+        <h2 className="card-title">Delete data on this device</h2>
         <p className="mt-2 text-soft">This clears interests, alerts, the reading list, and cached pages in this app. It does not delete anything at arXiv, OpenAlex, or a model provider. There is no account to delete.</p>
         {!confirm ? (
           <Button variant="quiet" className="mt-4" onClick={() => setConfirm(true)}>Delete everything on this device</Button>
@@ -296,11 +314,11 @@ export function GlossaryView() {
     <div>
       <PageHeader kicker="Glossary" title="Plain words for the hard ones" lede="These definitions are Arxion’s. They are orientation, not a textbook and not a claim about any single paper." />
       <label className="font-bold" htmlFor="glossary-q">Find a word</label>
-      <input id="glossary-q" value={q} onChange={(event) => setQ(event.target.value)} className="mt-2 min-h-12 w-full rounded-2xl border border-line bg-card px-4" />
+      <input id="glossary-q" value={q} onChange={(event) => setQ(event.target.value)} className="field mt-2 w-full" />
       <dl className="mt-6 space-y-5">
         {terms.map((entry) => (
           <div key={entry.id} id={`term-${entry.id}`}>
-            <dt className="font-serif text-2xl">{entry.term}</dt>
+            <dt className="card-title">{entry.term}</dt>
             <dd className="mt-1 text-soft">{entry.plain}</dd>
           </div>
         ))}
@@ -338,11 +356,15 @@ export function CompareView({ ids }: { ids: string[] }) {
     <div>
       <PageHeader kicker="Compare" title="Side by side" lede="Facts from the arXiv records. Arxion does not write a winner." />
       {error ? <StatusNote>{error}</StatusNote> : null}
-      {ids.length < 2 ? <StatusNote>Choose two or three papers from the feed, then come back.</StatusNote> : null}
+      {ids.length < 2 ? (
+        <EmptyState icon={<GitCompareArrows size={26} />} title="Pick papers to compare" action={<ButtonLink href="/feed">Go to Papers</ButtonLink>}>
+          Tap <span className="font-bold text-ink">Compare</span> on two or three paper cards, then come back here to see them side by side.
+        </EmptyState>
+      ) : null}
       <div className="mt-6 grid gap-4 md:grid-cols-2">
         {papers.map((paper) => (
-          <article key={paper.id} className="rounded-3xl border border-line bg-card p-4">
-            <h2 className="font-serif text-2xl"><Link href={`/paper/${paper.id}`}>{paper.title}</Link></h2>
+          <article key={paper.id} className="surface p-4">
+            <h2 className="card-title"><Link href={`/paper/${paper.id}`}>{paper.title}</Link></h2>
             <p className="mt-2 text-sm text-muted">{formatWhen(paper.published)} · {paper.primaryCategory}</p>
             <p className="mt-2 text-soft">{paper.authors.join(", ")}</p>
             <p className="mt-3">{paper.abstract.slice(0, 500)}{paper.abstract.length > 500 ? "…" : ""}</p>

@@ -24,6 +24,8 @@ export type FeedResult = {
   source: "arxiv";
   fromCache: boolean;
   error: string | null;
+  /** True when arXiv asked us to slow down (HTTP 429/503). The UI shows a friendly retry state. */
+  busy?: boolean;
 };
 
 export type EvidenceStatus =

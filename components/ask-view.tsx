@@ -57,16 +57,16 @@ export function AskView({ initialQuestion = "" }: { initialQuestion?: string }) 
           value={question}
           onChange={(event) => setQuestion(event.target.value)}
           rows={3}
-          className="w-full rounded-3xl border border-line bg-card px-4 py-3 text-lg"
+          className="surface w-full px-4 py-3 text-lg"
           placeholder="What are researchers trying with agents this week?"
         />
-        <button type="submit" className="min-h-12 rounded-full bg-teal px-5 font-bold text-white" disabled={loading}>
+        <button type="submit" className="btn btn-primary btn-lg" disabled={loading}>
           {loading ? "Searching papers…" : "Search papers"}
         </button>
       </form>
       <div className="mt-4 flex flex-wrap gap-2">
         {prompts.map((prompt) => (
-          <button key={prompt} type="button" className="min-h-11 rounded-full border border-line px-3 text-left" onClick={() => { setQuestion(prompt); void submit(prompt); }}>
+          <button key={prompt} type="button" className="btn btn-secondary h-auto max-w-full justify-start whitespace-normal py-2.5 text-left" onClick={() => { setQuestion(prompt); void submit(prompt); }}>
             {prompt}
           </button>
         ))}
@@ -79,17 +79,17 @@ export function AskView({ initialQuestion = "" }: { initialQuestion?: string }) 
             {result.interpreted ? ` Searched for: ${result.interpreted}.` : ""}
           </StatusNote>
           {result.answer ? (
-            <div className="rounded-3xl border border-line bg-card p-5">
-              <h2 className="font-serif text-2xl">Answer from these abstracts</h2>
+            <div className="surface p-5">
+              <h2 className="card-title">Answer from these abstracts</h2>
               <p className="mt-3 whitespace-pre-wrap leading-7">{result.answer}</p>
               <p className="mt-3 text-sm text-muted">Bracketed numbers are arXiv ids from the list below.</p>
             </div>
           ) : null}
-          <h2 className="font-serif text-3xl">Papers retrieved</h2>
+          <h2 className="section-title">Papers retrieved</h2>
           {result.papers.length === 0 ? <p className="text-soft">No papers to show.</p> : null}
           <ul className="space-y-3">
             {result.papers.map((paper) => (
-              <li key={paper.id} className="rounded-2xl border border-line px-4 py-3">
+              <li key={paper.id} className="surface-quiet px-4 py-3">
                 <Link href={`/paper/${paper.id}`} className="font-bold text-link">{paper.title}</Link>
                 <p className="text-sm text-muted">arXiv:{paper.id}</p>
                 <p className="mt-1"><TextLink href={paper.absUrl}>Source</TextLink></p>

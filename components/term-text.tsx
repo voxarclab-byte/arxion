@@ -18,7 +18,7 @@ export function TermText({ text, enabled }: { text: string; enabled: boolean }) 
             <button
               key={index}
               type="button"
-              className="rounded px-0.5 font-bold text-link underline decoration-dotted decoration-link/70 underline-offset-4"
+              className="rounded px-0.5 py-1 font-bold text-link underline decoration-dotted decoration-link/70 underline-offset-4 hover:bg-teal-soft"
               aria-expanded={active?.id === part.entry.id}
               aria-controls={noteId}
               onClick={() => setActive((current) => (current?.id === part.entry.id ? null : part.entry))}
@@ -29,10 +29,10 @@ export function TermText({ text, enabled }: { text: string; enabled: boolean }) 
         )}
       </p>
       {active ? (
-        <div id={noteId} className="mt-3 rounded-2xl bg-teal-soft px-4 py-3 text-soft" role="note">
+        <div id={noteId} className="rise mt-3 rounded-[var(--radius-md)] border-l-4 border-link bg-teal-soft px-4 py-3 text-soft" role="note">
           <p className="font-bold text-ink">{active.term}</p>
           <p className="mt-1">{active.plain}</p>
-          <button type="button" className="mt-2 font-bold text-link" onClick={() => setActive(null)}>
+          <button type="button" className="btn btn-ghost mt-1 -ml-3 min-h-11" onClick={() => setActive(null)}>
             Close
           </button>
         </div>

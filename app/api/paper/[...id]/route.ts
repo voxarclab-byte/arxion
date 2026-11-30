@@ -1,17 +1,18 @@
-import { getPaper } from "@/lib/arxiv";
+import { getPaperResult } from "@/lib/arxiv";
 import { getEnrichment } from "@/lib/enrich";
 
 export async function GET(_request: Request, context: { params: Promise<{ id: string[] }> }) {
   const { id } = await context.params;
   const paperId = decodeURIComponent(id.join("/"));
-  const paper = await getPaper(paperId);
+  const { paper, error, busy } = await getPaperResult(paperId);
   if (!paper) {
     return Response.json({
       ok: false,
       paper: null,
       enrichment: null,
       fetchedAt: new Date().toISOString(),
-      error: "arXiv did not return this id.",
+      busy,
+      error: error ?? "arXiv did not return this id.",
     });
   }
   const enrichment = await getEnrichment(paper);

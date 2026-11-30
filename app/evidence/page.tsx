@@ -16,8 +16,8 @@ export default function Page() {
       />
       <div className="space-y-5">
         {order.map((status) => (
-          <section key={status} id={status} className="rounded-3xl border border-line bg-card p-5">
-            <h2 className="font-serif text-3xl">{EVIDENCE_LABEL[status]}</h2>
+          <section key={status} id={status} className="surface p-5">
+            <h2 className="section-title">{EVIDENCE_LABEL[status]}</h2>
             <p className="mt-2 text-soft">{EVIDENCE_HELP[status]}</p>
           </section>
         ))}

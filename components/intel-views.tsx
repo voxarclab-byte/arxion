@@ -34,7 +34,7 @@ export function RadarView() {
         title="What is taking up more of the week"
         lede="Rising means a phrase shows up in a larger share of a recent arXiv sample than in the week before. It does not mean the idea got better."
       />
-      {!started ? <button type="button" className="min-h-12 rounded-full bg-teal px-5 font-bold text-white" onClick={() => void load()}>Count this week’s papers</button> : null}
+      {!started ? <button type="button" className="btn btn-primary btn-lg" onClick={() => void load()}>Count this week’s papers</button> : null}
       {started && !report && !error ? <StatusNote>Counting two weeks of arXiv submissions. This can take a few seconds.</StatusNote> : null}
       {error ? <div className="mt-4"><StatusNote>{error}</StatusNote></div> : null}
       {report?.ok ? (
@@ -44,7 +44,7 @@ export function RadarView() {
           </p>
           <ul className="space-y-3">
             {report.topics.map((topic) => (
-              <li key={topic.id} className="rounded-2xl border border-line px-4 py-3">
+              <li key={topic.id} className="surface-quiet px-4 py-3">
                 <div className="flex items-baseline justify-between gap-3">
                   <p className="font-bold">{topic.label}</p>
                   <p className="text-sm font-bold uppercase tracking-wide text-copper">{topic.direction}</p>
@@ -96,12 +96,12 @@ export function ClaimsView() {
       />
       <form className="flex flex-col gap-3 sm:flex-row" onSubmit={(event) => { event.preventDefault(); void run(query); }}>
         <label className="sr-only" htmlFor="claim">Claim or benchmark</label>
-        <input id="claim" value={query} onChange={(event) => setQuery(event.target.value)} className="min-h-12 flex-1 rounded-2xl border border-line bg-card px-4" />
-        <button type="submit" className="min-h-12 rounded-full bg-teal px-5 font-bold text-white">{loading ? "Searching…" : "Track"}</button>
+        <input id="claim" value={query} onChange={(event) => setQuery(event.target.value)} className="field flex-1" />
+        <button type="submit" className="btn btn-primary btn-lg">{loading ? "Searching…" : "Track"}</button>
       </form>
       <div className="mt-3 flex flex-wrap gap-2">
         {["MMLU", "ARC-AGI", "mechanistic interpretability"].map((item) => (
-          <button key={item} type="button" className="min-h-11 rounded-full border border-line px-3" onClick={() => { setQuery(item); void run(item); }}>{item}</button>
+          <button key={item} type="button" className="btn btn-secondary" onClick={() => { setQuery(item); void run(item); }}>{item}</button>
         ))}
       </div>
       {feed && !feed.ok ? <div className="mt-4"><StatusNote>{feed.error}</StatusNote></div> : null}
@@ -123,10 +123,10 @@ export function ClaimsView() {
           </button>
           {[...groups.entries()].map(([label, hits]) => (
             <section key={label}>
-              <h2 className="font-serif text-2xl">{label}</h2>
+              <h2 className="card-title">{label}</h2>
               <ul className="mt-2 space-y-3">
                 {hits.map((hit) => (
-                  <li key={hit.sentence} className="rounded-2xl border border-line px-4 py-3">
+                  <li key={hit.sentence} className="surface-quiet px-4 py-3">
                     <Link href={`/paper/${hit.paper.id}`} className="font-bold text-link">{hit.paper.title}</Link>
                     <p className="mt-1">“{hit.sentence}”</p>
                   </li>
@@ -135,7 +135,7 @@ export function ClaimsView() {
             </section>
           ))}
           {groups.size === 0 ? <StatusNote>No abstract in this set used words like replicate, contradict, or outperform. That does not mean the question is settled.</StatusNote> : null}
-          <h2 className="font-serif text-2xl">All papers in the search</h2>
+          <h2 className="card-title">All papers in the search</h2>
           <ul className="space-y-2">
             {feed.papers.map((paper) => (
               <li key={paper.id}><Link href={`/paper/${paper.id}`} className="font-bold text-link">{paper.title}</Link></li>
@@ -178,9 +178,9 @@ export function ProblemsView() {
         {OPEN_PROBLEMS.map((problem) => {
           const result = papers[problem.id];
           return (
-            <section key={problem.id} className="rounded-3xl border border-line bg-card p-5">
+            <section key={problem.id} className="surface p-5">
               <button type="button" className="w-full text-left" aria-expanded={open === problem.id} onClick={() => void toggle(problem.id, problem.query)}>
-                <h2 className="font-serif text-2xl">{problem.title}</h2>
+                <h2 className="card-title">{problem.title}</h2>
                 <p className="mt-2 text-soft">{problem.plain}</p>
               </button>
               {open === problem.id ? (
@@ -250,29 +250,29 @@ export function LabsView() {
       />
       <div className="flex flex-wrap gap-2">
         {LAB_PRESETS.map((preset) => (
-          <button key={preset} type="button" className={`min-h-11 rounded-full px-3 font-bold ${name === preset ? "bg-teal text-white" : "border border-line"}`} onClick={() => void loadLab(preset)}>
+          <button key={preset} type="button" className="chip" data-on={name === preset} onClick={() => void loadLab(preset)}>
             {preset}
           </button>
         ))}
       </div>
       <form className="mt-4 flex gap-2" onSubmit={(event) => { event.preventDefault(); void loadLab(name); }}>
         <label className="sr-only" htmlFor="lab">Institution</label>
-        <input id="lab" value={name} onChange={(event) => setName(event.target.value)} className="min-h-12 flex-1 rounded-2xl border border-line bg-card px-4" />
-        <button className="min-h-12 rounded-full bg-teal px-4 font-bold text-white" type="submit">{loading === "lab" ? "Loading…" : "Look up"}</button>
+        <input id="lab" value={name} onChange={(event) => setName(event.target.value)} className="field flex-1" />
+        <button className="btn btn-primary btn-lg" type="submit">{loading === "lab" ? "Loading…" : "Look up"}</button>
       </form>
       {report ? <LabResult report={report} /> : <p className="mt-4 text-soft">Choose a lab to load a real sample. Nothing is shown until OpenAlex answers.</p>}
       <section className="mt-12">
-        <h2 className="font-serif text-3xl">Look up a researcher</h2>
+        <h2 className="section-title">Look up a researcher</h2>
         <form className="mt-3 flex gap-2" onSubmit={(event) => { event.preventDefault(); void loadAuthor(); }}>
           <label className="sr-only" htmlFor="person">Name</label>
-          <input id="person" value={authorQ} onChange={(event) => setAuthorQ(event.target.value)} className="min-h-12 flex-1 rounded-2xl border border-line bg-card px-4" placeholder="Name as it appears on papers" />
-          <button className="min-h-12 rounded-full border border-line px-4 font-bold" type="submit">{loading === "author" ? "Searching…" : "Search"}</button>
+          <input id="person" value={authorQ} onChange={(event) => setAuthorQ(event.target.value)} className="field flex-1" placeholder="Name as it appears on papers" />
+          <button className="btn btn-secondary btn-lg" type="submit">{loading === "author" ? "Searching…" : "Search"}</button>
         </form>
         {author?.error ? <div className="mt-4"><StatusNote>{author.error}</StatusNote></div> : null}
         {author?.candidates.length ? (
           <div className="mt-4 flex flex-wrap gap-2">
             {author.candidates.map((candidate) => (
-              <button key={candidate.id} type="button" className="min-h-11 rounded-full border border-line px-3" onClick={() => void loadAuthor(candidate.id)}>
+              <button key={candidate.id} type="button" className="btn btn-secondary" onClick={() => void loadAuthor(candidate.id)}>
                 {candidate.name}{candidate.institution ? ` · ${candidate.institution}` : ""}
               </button>
             ))}
@@ -300,13 +300,13 @@ function LabResult({ report }: { report: LabReport }) {
   if (!report.ok) return <div className="mt-4"><StatusNote>{report.error || "No institution returned."}</StatusNote></div>;
   return (
     <div className="mt-6 space-y-4">
-      <h2 className="font-serif text-3xl">{report.institution}</h2>
+      <h2 className="section-title">{report.institution}</h2>
       <p className="text-soft">{report.notice}</p>
       <div className="grid gap-4 md:grid-cols-2">
         <TopicList title="Topics in the latest sample" topics={report.recentTopics} />
         <TopicList title="Topics in the earlier sample" topics={report.priorTopics} />
       </div>
-      <h3 className="font-serif text-2xl">Latest works</h3>
+      <h3 className="card-title">Latest works</h3>
       <ul className="space-y-2">
         {report.recent.map((work) => (
           <li key={`${work.title}-${work.date}`}>
@@ -321,7 +321,7 @@ function LabResult({ report }: { report: LabReport }) {
 
 function TopicList({ title, topics }: { title: string; topics: { name: string; count: number }[] }) {
   return (
-    <div className="rounded-3xl border border-line p-4">
+    <div className="surface p-4">
       <h3 className="font-bold">{title}</h3>
       <ul className="mt-2 space-y-1">
         {topics.length === 0 ? <li className="text-soft">No topics in this sample.</li> : null}

@@ -142,6 +142,9 @@ async function loadTrends(): Promise<TrendReport> {
 
 export async function getTrendReport(): Promise<TrendReport> {
   "use cache";
-  cacheLife("hours");
-  return loadTrends();
+  const report = await loadTrends();
+  // A failed or stale report is re-checked within seconds; a good one is kept for hours.
+  if (report.ok && !report.fromCache) cacheLife("hours");
+  else cacheLife("seconds");
+  return report;
 }
