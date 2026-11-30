@@ -69,3 +69,33 @@ export async function listDigestDates(limit = 60): Promise<string[]> {
     return [];
   }
 }
+
+/** Status of the latest manual/background run for a date (preview checks; never holds secrets). */
+export async function saveRunStatus(date: string, status: Record<string, unknown>): Promise<void> {
+  const pathname = `${prefix()}runs/${date}.json`;
+  const body = JSON.stringify({ ...status, at: new Date().toISOString() }, null, 2);
+  try {
+    if (useBlob()) {
+      await put(pathname, body, { access: "private", contentType: "application/json", addRandomSuffix: false, allowOverwrite: true });
+      return;
+    }
+    mkdirSync(path.join(LOCAL_DIR, "runs"), { recursive: true });
+    writeFileSync(path.join(LOCAL_DIR, "runs", `${date}.json`), body);
+  } catch {
+    // Status is best effort.
+  }
+}
+
+export async function readRunStatus(date: string): Promise<unknown> {
+  if (!DATE.test(date)) return null;
+  try {
+    if (useBlob()) {
+      const result = await get(`${prefix()}runs/${date}.json`, { access: "private", useCache: false });
+      if (!result || !("stream" in result) || !result.stream) return null;
+      return JSON.parse(await new Response(result.stream as ReadableStream).text());
+    }
+    return JSON.parse(readFileSync(path.join(LOCAL_DIR, "runs", `${date}.json`), "utf8"));
+  } catch {
+    return null;
+  }
+}

@@ -49,6 +49,8 @@ export function modelName(): string {
   return getAiConfig()?.model ?? "none";
 }
 
+const recentFailures = new Map<string, number>();
+
 /**
  * Stronger free-tier models for the final ranking, writing and rewrite passes.
  * ARXION_DIGEST_MODEL is a comma-separated preference list (e.g. "gemini-3.8-flash,gemini-3.6-flash").
@@ -65,9 +67,13 @@ export async function chatJsonPreferred(
     .map((name) => name.trim())
     .filter(Boolean);
   for (const model of preferred) {
+    // A model that just failed (quota, timeout, unknown name) is skipped for the rest of the run.
+    const failedAt = recentFailures.get(model);
+    if (failedAt && Date.now() - failedAt < 15 * 60_000) continue;
     try {
-      return { json: await chatJson(system, user, timeoutMs, model, 2), model };
+      return { json: await chatJson(system, user, Math.min(timeoutMs, 80_000), model, 2), model };
     } catch (error) {
+      recentFailures.set(model, Date.now());
       log?.(`preferred model ${model} unavailable: ${error instanceof Error ? error.message : "error"}`);
     }
   }

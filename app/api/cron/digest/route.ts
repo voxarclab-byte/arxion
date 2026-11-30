@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import { generateDigest } from "@/lib/digest/generate";
-import { readDigest, saveDigest } from "@/lib/digest/store";
+import { readDigest, saveDigest, saveRunStatus } from "@/lib/digest/store";
 import { isWeekday, previousWeekday, torontoDate } from "@/lib/digest/time";
 
 export const maxDuration = 300;
@@ -34,10 +34,25 @@ export async function GET(request: Request) {
   if (url.searchParams.get("background") === "1") {
     // Manual runs: answer at once and finish after the response (the result lands in storage, see /api/digest).
     after(async () => {
+      const runLog: string[] = [];
+      let last = 0;
+      const log = (line: string) => {
+        runLog.push(`${Math.round((Date.now() - started) / 1000)}s ${line}`);
+        // Checkpoint progress so a run cut off by the time limit still leaves a trace.
+        if (Date.now() - last > 20_000) {
+          last = Date.now();
+          void saveRunStatus(date, { status: "running", log: runLog });
+        }
+      };
+      await saveRunStatus(date, { status: "running", log: runLog });
       try {
-        await saveDigest(await generateDigest(date, { catchUp }));
+        const digest = await generateDigest(date, { catchUp, log });
+        await saveDigest(digest);
+        await saveRunStatus(date, { status: "written", items: digest.items.length, notable: digest.notable.length, model: digest.model, seconds: Math.round((Date.now() - started) / 1000), log: runLog });
       } catch (error) {
-        console.error("digest generation failed", error instanceof Error ? error.message : "error");
+        const message = error instanceof Error ? error.message : "error";
+        console.error("digest generation failed", message);
+        await saveRunStatus(date, { status: "failed", error: message, seconds: Math.round((Date.now() - started) / 1000), log: runLog });
       }
     });
     return Response.json({ ok: true, status: "started", date, catchUp });

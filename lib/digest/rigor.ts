@@ -7,7 +7,7 @@ const HYPE =
 const SOTA = /\b(state[- ]of[- ]the[- ]art|sota)\b/i;
 const NUMBER = /\d+(?:,\d{3})*(?:\.\d+)?/g;
 // Units that change a number's meaning when dropped or swapped.
-const UNIT = /^\s?(%|×|x(?![a-z])|pp\b|percentage points?\b|points?\b|[KMBT]\b|billion\b|million\b|GB\b|ms\b|hours?\b|h\b|days?\b|fps\b|tokens?\b)/i;
+const UNIT = /^\s?(%|×|x(?![a-z])|-?fold\b|times\b|pp\b|percentage points?\b|points?\b|[KMBT]\b|billion\b|million\b|GB\b|ms\b|hours?\b|h\b|days?\b|fps\b|tokens?\b)/i;
 
 export function words(text: string): number {
   return text.trim().split(/\s+/).filter(Boolean).length;
@@ -21,7 +21,7 @@ function normalizeNumber(raw: string): string {
 function normalizeUnit(raw: string | undefined): string {
   if (!raw) return "";
   const u = raw.trim().toLowerCase();
-  if (u === "x" || u === "×") return "×";
+  if (u === "x" || u === "×" || u.endsWith("fold") || u === "times") return "×";
   if (u.startsWith("percentage point") || u === "pp") return "pp";
   if (u.startsWith("point")) return "pt";
   if (u === "billion") return "b";

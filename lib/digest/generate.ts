@@ -218,6 +218,7 @@ Return {"items":[{"id","headline","keyResult","method","why","limits","evidence"
   );
   models.add(writeRound.model);
   const written = writeSchema.parse(writeRound.json);
+  log(`written items=${written.items.length} notable=${written.notable.length} writeModel=${writeRound.model}`);
 
   // 3) Rigor checks: ids from the candidate set, numbers from the abstract, word limits, units, no hype, specific limits.
   const dropped: { id: string; reason: string }[] = [];
