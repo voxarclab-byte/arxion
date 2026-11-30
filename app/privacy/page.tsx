@@ -21,9 +21,14 @@ export default function Page() {
         <h2 className="card-title">When you search</h2>
         <p className="mt-2 text-soft">A search or question is sent to the Arxion server so it can ask arXiv, and sometimes OpenAlex or Semantic Scholar. Those services receive the query. Arxion does not attach your name. Short-lived caches store results so the same lookup is not repeated. They are not a user history.</p>
       </section>
-      <section>
-        <h2 className="card-title">AI readings</h2>
-        <p className="mt-2 text-soft">A plain-language reading or an Ask answer is generated only when the operator has set an AI key. In that case the abstract, or the retrieved abstracts, are sent to the configured model provider. If no key is set, Arxion shows the authors’ text and does not call a model.</p>
+      <section id="ai">
+        <h2 className="card-title">AI features</h2>
+        <p className="mt-2 text-soft">Ask answers, AI readings of papers, and the daily digest are written by Google’s Gemini API on its free tier. For Ask, the question you type and the abstracts Arxion retrieved are sent to Google. For readings and the digest, only arXiv titles and abstracts are sent.</p>
+        <p className="mt-2 text-soft">
+          Google may use text sent to the free tier, including your Ask questions, to improve its products, under the{" "}
+          <a className="font-bold text-link underline underline-offset-4" href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer">Gemini API Additional Terms of Service</a>. Do not enter personal or sensitive information in Ask.
+        </p>
+        <p className="mt-2 text-soft">Arxion does not attach an account, name, or other identity to these requests.</p>
       </section>
       <section>
         <h2 className="card-title">Notifications</h2>

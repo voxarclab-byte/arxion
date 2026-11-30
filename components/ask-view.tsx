@@ -59,7 +59,12 @@ export function AskView({ initialQuestion = "" }: { initialQuestion?: string }) 
           rows={3}
           className="surface w-full px-4 py-3 text-lg"
           placeholder="What are researchers trying with agents this week?"
+          aria-describedby="ask-privacy"
         />
+        <p id="ask-privacy" className="text-sm text-muted">
+          Questions are sent to Google’s Gemini API, which may use them to improve its products. Don’t enter personal or sensitive information.{" "}
+          <Link className="font-bold text-link underline underline-offset-4" href="/privacy#ai">Privacy</Link>
+        </p>
         <button type="submit" className="btn btn-primary btn-lg" disabled={loading}>
           {loading ? "Searching papers…" : "Search papers"}
         </button>
