@@ -50,7 +50,7 @@ export function tokensIn(raw: string): Token[] {
     if (!unit) {
       const next = matches[i + 1];
       const gap = next ? text.slice((m.index ?? 0) + m[0].length, next.index) : "";
-      if (next && /^\s?(?:-|–|—|to|and|,|, and|or)\s?$/.test(gap)) {
+      if (next && /^\s?(?:--|-|–|—|to|and|,|, and|or)\s?$/.test(gap)) {
         unit = normalizeUnit(text.slice((next.index ?? 0) + next[0].length).match(UNIT)?.[1]);
       }
     }
@@ -143,7 +143,7 @@ export function checkEvidence(value: unknown, _source?: string): { status: Evide
 export function tidyNumbers(text: string): string {
   return text
     .replace(/(?<![\w.])(\d[\d.,]*)x(?![a-z0-9])/gi, "$1×")
-    .replace(/(?<![\w.])(\d[\d.,]*%?)\s?(?:-|–)\s?(\d[\d.,]*)(?![\w.]*-)/g, "$1–$2");
+    .replace(/(?<![\w.])(\d[\d.,]*%?)\s?(?:--|-|–)\s?(\d[\d.,]*)(?![\w.]*-)/g, "$1–$2");
 }
 
 /** Candidate project links come only from the paper's own abstract or comment, never from the model. */

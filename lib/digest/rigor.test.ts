@@ -88,3 +88,8 @@ test("LaTeX multipliers in abstracts count as ×", () => {
   assert.deepEqual(unitProblems("up to 7.1× faster", "run up to $7.1\\times$ faster"), []);
   assert.deepEqual(unitProblems("84% less memory", "cuts memory by 84\\%"), []);
 });
+
+test("LaTeX double-hyphen ranges", () => {
+  assert.equal(tidyNumbers("from 0--0.2% to 40--98%"), "from 0–0.2% to 40–98%");
+  assert.deepEqual(unitProblems("0–0.2% to 40–98%", "from 0--0.2\\% after SFT to 40--98\\% after RL"), []);
+});
