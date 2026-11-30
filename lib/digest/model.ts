@@ -37,6 +37,10 @@ export async function chatJson(system: string, user: string, timeoutMs = 120_000
     // Never echo provider bodies wholesale: they can include request details.
     lastError = `Model request failed (${response.status})`;
     // Quick mode (preferred models): no waiting on quota; retry a 400 once without JSON mode.
+    if (attempts < 3 && response.status === 503 && attempt === 0) {
+      await sleep(6_000);
+      continue;
+    }
     if (attempts < 3 && response.status !== 400) break;
     if (response.status === 429 || response.status >= 500) await sleep(15_000 * (attempt + 1));
     else if (attempt === 0 && response.status === 400) continue;

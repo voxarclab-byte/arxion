@@ -156,15 +156,18 @@ export async function generateDigest(date: string, options: GenerateOptions = {}
   //    then finalists with full abstracts (preferred stronger free model).
   const models = new Set<string>();
   const shortlist = prefilter(papers);
-  const chunks: Paper[][] = [];
-  for (let i = 0; i < shortlist.length; i += 140) chunks.push(shortlist.slice(i, i + 140));
+  // Deal the shortlist round-robin so every chunk mixes high- and low-scored papers.
+  const chunkCount = Math.max(1, Math.ceil(shortlist.length / 140));
+  const chunks: Paper[][] = Array.from({ length: chunkCount }, () => []);
+  shortlist.forEach((paper, i) => chunks[i % chunkCount].push(paper));
+  const PER_CHUNK = 15;
   const rounds = await Promise.all(
     chunks.map(async (chunk) => {
       const listing = chunk
         .map((paper) => `${paper.id} | ${tagLine(paper)} | ${paper.title.replace(/\s+/g, " ")} | ${paper.abstract.replace(/\s+/g, " ").slice(0, 260)}`)
         .join("\n");
       try {
-        const json = await chatJson(RANK_SYSTEM, `Pick the 12 most important papers in this list, best first. Return {"picks":[{"id":"<arXiv id>"}]}.\n\n${listing}`);
+        const json = await chatJson(RANK_SYSTEM, `Pick the ${PER_CHUNK} most important papers in this list, best first. Return {"picks":[{"id":"<arXiv id>"}]}.\n\n${listing}`);
         models.add(modelName());
         return pickSchema.parse(json).picks.map((pick) => cleanId(pick.id));
       } catch (error) {
@@ -175,30 +178,53 @@ export async function generateDigest(date: string, options: GenerateOptions = {}
   );
   const finalists: string[] = [];
   // Interleave chunk picks so a failed or weak chunk does not crowd out the others.
-  for (let rank = 0; rank < 12; rank += 1) {
+  for (let rank = 0; rank < PER_CHUNK; rank += 1) {
     for (const round of rounds) {
       const id = round[rank];
       if (id && byId.has(id) && !finalists.includes(id)) finalists.push(id);
     }
   }
-  log(`finalists=${finalists.length}`);
+  log(`finalists=${finalists.length}: ${finalists.join(" ")}`);
   if (finalists.length < 6) throw new Error("The model picked too few valid arXiv ids; not writing a digest.");
-  const finalListing = finalists
-    .map((id) => {
-      const paper = byId.get(id)!;
-      return `${id} | ${tagLine(paper)} | ${paper.title.replace(/\s+/g, " ")} | ${paper.abstract.replace(/\s+/g, " ")}`;
-    })
-    .join("\n\n");
-  const finalRound = await chatJsonPreferred(
-    RANK_SYSTEM,
-    `Rank the 14 most important of these finalists for today's digest, best first. Return {"picks":[{"id":"<arXiv id>"}]}.\n\n${finalListing}`,
-    120_000,
-    log,
+
+  // Final ranking: three independent orderings of the finalists (full abstracts), merged by Borda count.
+  // The first uses the preferred stronger free model when it answers; the others the default model.
+  const listingFor = (ids: string[]) =>
+    ids
+      .map((id) => {
+        const paper = byId.get(id)!;
+        return `${id} | ${tagLine(paper)} | ${paper.title.replace(/\s+/g, " ")} | ${paper.abstract.replace(/\s+/g, " ")}`;
+      })
+      .join("\n\n");
+  const rotate = (ids: string[], k: number) => ids.map((_, i) => ids[(i + k) % ids.length]);
+  const orders = [finalists, [...finalists].reverse(), rotate(finalists, Math.floor(finalists.length / 2))];
+  const ask = (ids: string[]) =>
+    `Rank the 14 most important of these finalists for today's digest, best first. Return {"picks":[{"id":"<arXiv id>"}]}.\n\n${listingFor(ids)}`;
+  const finalRounds = await Promise.all(
+    orders.map(async (ids, i) => {
+      try {
+        if (i === 0) return await chatJsonPreferred(RANK_SYSTEM, ask(ids), 120_000, log);
+        return { json: await chatJson(RANK_SYSTEM, ask(ids)), model: modelName() };
+      } catch (error) {
+        log(`final rank ${i} failed: ${error instanceof Error ? error.message : "error"}`);
+        return null;
+      }
+    }),
   );
-  models.add(finalRound.model);
-  const ranked = pickSchema.parse(finalRound.json);
-  const picks = [...new Set(ranked.picks.map((pick) => cleanId(pick.id)))].filter((id) => finalists.includes(id)).slice(0, 14);
-  log(`picked=${picks.length} rankModel=${finalRound.model}`);
+  const borda = new Map<string, number>();
+  const rankModels: string[] = [];
+  for (const round of finalRounds) {
+    if (!round) continue;
+    const parsed = pickSchema.safeParse(round.json);
+    if (!parsed.success) continue;
+    models.add(round.model);
+    rankModels.push(round.model);
+    const ids = [...new Set(parsed.data.picks.map((pick) => cleanId(pick.id)))].filter((id) => finalists.includes(id)).slice(0, 14);
+    ids.forEach((id, i) => borda.set(id, (borda.get(id) ?? 0) + (14 - i)));
+  }
+  const picks = [...borda.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id).slice(0, 14);
+  const finalRound = { model: rankModels.join("/") || "none" };
+  log(`picked=${picks.length} rankModels=${finalRound.model}: ${picks.join(" ")}`);
   if (picks.length < 6) throw new Error("The model picked too few valid arXiv ids; not writing a digest.");
 
   // 2) Write the entries from full abstracts.

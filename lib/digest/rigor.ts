@@ -35,7 +35,13 @@ function normalizeUnit(raw: string | undefined): string {
 type Token = { n: string; unit: string };
 
 /** Numbers with the unit written right after them (`84%`, `45×`, `7B`, `2.0`). Range ends inherit the unit (`3-30%`). */
-export function tokensIn(text: string): Token[] {
+/** Undo common LaTeX in arXiv abstracts: "$7.1\\times$" → "7.1×", "84\\%" → "84%". */
+function delatex(text: string): string {
+  return text.replace(/\$?\s?\\times\s?\$?/g, "×").replace(/\\%/g, "%").replace(/\$(\d[\d.,]*)\$/g, "$1");
+}
+
+export function tokensIn(raw: string): Token[] {
+  const text = delatex(raw);
   const tokens: Token[] = [];
   const matches = [...text.matchAll(NUMBER)];
   matches.forEach((m, i) => {
@@ -44,7 +50,7 @@ export function tokensIn(text: string): Token[] {
     if (!unit) {
       const next = matches[i + 1];
       const gap = next ? text.slice((m.index ?? 0) + m[0].length, next.index) : "";
-      if (next && /^\s?(?:-|–|—|to)\s?$/.test(gap)) {
+      if (next && /^\s?(?:-|–|—|to|and|,|, and|or)\s?$/.test(gap)) {
         unit = normalizeUnit(text.slice((next.index ?? 0) + next[0].length).match(UNIT)?.[1]);
       }
     }
@@ -72,6 +78,8 @@ export function unitProblems(text: string, source: string): string[] {
     if (!units.size || units.has(token.unit)) continue;
     // A bare number where the source always attaches a meaningful unit, or a different unit.
     const meaningful = [...units].filter((u) => u);
+    // "×" written for a bare source number is fine when the source states a multiple near it ("7.1 and 8.1 times faster").
+    if (token.unit === "×" && !meaningful.length && /(\d)[^.;]{0,40}\b(times|fold|faster|speed-?ups?|×)/i.test(source.slice(Math.max(0, source.indexOf(token.n)), source.indexOf(token.n) + 60))) continue;
     if (!token.unit && meaningful.length === units.size) problems.push(`${token.n} (needs ${meaningful[0]})`);
     else if (token.unit && !units.has(token.unit)) problems.push(`${token.n}${token.unit} (source: ${meaningful.join("/") || "no unit"})`);
   }

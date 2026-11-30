@@ -77,3 +77,14 @@ test("limits must name the stated scope", () => {
   assert.equal(genericLimits("Only LIBERO and 2 real-arm tasks; simulation-heavy."), false);
   assert.equal(genericLimits("Simulation only; no real-robot trials."), false);
 });
+
+test("multiples stated in words are accepted", () => {
+  assert.deepEqual(unitProblems("7.1× and 8.1× faster", "runs 7.1 and 8.1 times faster than the baseline"), []);
+  assert.deepEqual(unitProblems("a 3× gain", "a 3-fold gain"), []);
+  assert.deepEqual(unitProblems("3.44–5.98 speedup", "speedups of 3.44-5.98x"), ["3.44 (needs ×)", "5.98 (needs ×)"]);
+});
+
+test("LaTeX multipliers in abstracts count as ×", () => {
+  assert.deepEqual(unitProblems("up to 7.1× faster", "run up to $7.1\\times$ faster"), []);
+  assert.deepEqual(unitProblems("84% less memory", "cuts memory by 84\\%"), []);
+});
