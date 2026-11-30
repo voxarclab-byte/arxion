@@ -184,6 +184,8 @@ export async function generateDigest(date: string, options: GenerateOptions = {}
       if (id && byId.has(id) && !finalists.includes(id)) finalists.push(id);
     }
   }
+  // The strongest metadata-scored papers always reach the final round, even if a chunk call skipped them.
+  for (const paper of shortlist.slice(0, 8)) if (!finalists.includes(paper.id)) finalists.push(paper.id);
   log(`finalists=${finalists.length}: ${finalists.join(" ")}`);
   if (finalists.length < 6) throw new Error("The model picked too few valid arXiv ids; not writing a digest.");
 
@@ -193,7 +195,7 @@ export async function generateDigest(date: string, options: GenerateOptions = {}
     ids
       .map((id) => {
         const paper = byId.get(id)!;
-        return `${id} | ${tagLine(paper)} | ${paper.title.replace(/\s+/g, " ")} | ${paper.abstract.replace(/\s+/g, " ")}`;
+        return `${id} | ${tagLine(paper)} | ${paper.title.replace(/\s+/g, " ")} | ${paper.abstract.replace(/\s+/g, " ").slice(0, 900)}`;
       })
       .join("\n\n");
   const rotate = (ids: string[], k: number) => ids.map((_, i) => ids[(i + k) % ids.length]);
@@ -222,7 +224,27 @@ export async function generateDigest(date: string, options: GenerateOptions = {}
     const ids = [...new Set(parsed.data.picks.map((pick) => cleanId(pick.id)))].filter((id) => finalists.includes(id)).slice(0, 14);
     ids.forEach((id, i) => borda.set(id, (borda.get(id) ?? 0) + (14 - i)));
   }
-  const picks = [...borda.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id).slice(0, 14);
+  // Blend in free metadata priors (named major lab/group, benchmark/eval, cross-domain, team size) and the
+  // first-round position, so one weak ranking call cannot bury a strong, widely relevant paper.
+  const prior = (id: string) => {
+    const sig = signals(byId.get(id)!);
+    let score = 0;
+    if (sig.labs.length) score += 5;
+    if (sig.university) score += 1;
+    if (sig.benchmark) score += 2;
+    if (sig.crossDomain) score += 2;
+    if (sig.team >= 10) score += 2;
+    if (sig.code) score += 1;
+    const position = finalists.indexOf(id);
+    score += Math.max(0, 6 - Math.floor(position / chunkCount));
+    return score;
+  };
+  const scored = finalists.map((id) => ({ id, score: (borda.get(id) ?? 0) + prior(id), votes: borda.get(id) ?? 0 }));
+  const picks = scored
+    .filter((row) => row.votes > 0 || row.score >= 14)
+    .sort((a, b) => b.score - a.score)
+    .map((row) => row.id)
+    .slice(0, 14);
   const finalRound = { model: rankModels.join("/") || "none" };
   log(`picked=${picks.length} rankModels=${finalRound.model}: ${picks.join(" ")}`);
   if (picks.length < 6) throw new Error("The model picked too few valid arXiv ids; not writing a digest.");

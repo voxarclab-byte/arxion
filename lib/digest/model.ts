@@ -3,7 +3,7 @@ import { getAiConfig } from "../ai";
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** One JSON-returning chat call to the configured OpenAI-compatible provider (Gemini free tier in production). */
-export async function chatJson(system: string, user: string, timeoutMs = 120_000, model?: string, attempts = 3): Promise<unknown> {
+export async function chatJson(system: string, user: string, timeoutMs = 120_000, model?: string, attempts = 3, extra: Record<string, unknown> = {}): Promise<unknown> {
   const config = getAiConfig();
   if (!config) throw new Error("No AI key is configured, so Arxion will not write a digest.");
   const body = {
@@ -14,13 +14,14 @@ export async function chatJson(system: string, user: string, timeoutMs = 120_000
       { role: "user", content: user },
     ],
     response_format: { type: "json_object" },
+    ...extra,
   };
   let lastError = "";
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     const response = await fetch(`${config.base}/chat/completions`, {
       method: "POST",
       headers: { Authorization: `Bearer ${config.key}`, "Content-Type": "application/json" },
-      body: JSON.stringify(attempts > 1 && attempt === attempts - 1 ? { ...body, response_format: undefined } : body),
+      body: JSON.stringify(attempts > 1 && attempt === attempts - 1 ? { ...body, response_format: undefined, reasoning_effort: undefined } : body),
       signal: AbortSignal.timeout(timeoutMs),
     });
     if (response.ok) {
@@ -75,7 +76,7 @@ export async function chatJsonPreferred(
     const failedAt = recentFailures.get(model);
     if (failedAt && Date.now() - failedAt < 15 * 60_000) continue;
     try {
-      return { json: await chatJson(system, user, Math.min(timeoutMs, 80_000), model, 2), model };
+      return { json: await chatJson(system, user, Math.min(timeoutMs, 100_000), model, 2, { reasoning_effort: "low" }), model };
     } catch (error) {
       recentFailures.set(model, Date.now());
       log?.(`preferred model ${model} unavailable: ${error instanceof Error ? error.message : "error"}`);
