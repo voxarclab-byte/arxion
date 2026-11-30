@@ -1,0 +1,52 @@
+import { generateDigest } from "@/lib/digest/generate";
+import { readDigest, saveDigest } from "@/lib/digest/store";
+import { isWeekday, torontoDate } from "@/lib/digest/time";
+
+export const maxDuration = 300;
+
+/**
+ * Daily digest generator. Vercel Cron calls this on weekday mornings with
+ * `Authorization: Bearer $CRON_SECRET`. Production always requires the secret;
+ * preview deployments (behind Vercel Authentication) and local dev may run it by hand.
+ */
+export async function GET(request: Request) {
+  const secret = process.env.CRON_SECRET;
+  const auth = request.headers.get("authorization");
+  const production = process.env.VERCEL_ENV === "production";
+  if (production || auth) {
+    if (!secret || auth !== `Bearer ${secret}`) return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
+  }
+  const url = new URL(request.url);
+  const requested = url.searchParams.get("date");
+  const date = requested && /^\d{4}-\d{2}-\d{2}$/.test(requested) ? requested : torontoDate();
+  const force = url.searchParams.get("force") === "1";
+  if (!isWeekday(date)) return Response.json({ ok: true, status: "skipped", reason: "weekend (no new arXiv listing)", date });
+  if (!force) {
+    const existing = await readDigest(date);
+    if (existing) return Response.json({ ok: true, status: "exists", date, items: existing.items.length });
+  }
+  const started = Date.now();
+  const log: string[] = [];
+  try {
+    const digest = await generateDigest(date, { log: (line) => log.push(line) });
+    const stored = await saveDigest(digest);
+    return Response.json({
+      ok: true,
+      status: "written",
+      date,
+      stored,
+      items: digest.items.length,
+      notable: digest.notable.length,
+      scanned: digest.scanned,
+      dropped: digest.rigor.dropped,
+      notes: digest.rigor.notes,
+      model: digest.model,
+      seconds: Math.round((Date.now() - started) / 1000),
+      log,
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Digest generation failed";
+    console.error("digest generation failed", message);
+    return Response.json({ ok: false, status: "failed", date, error: message, log, seconds: Math.round((Date.now() - started) / 1000) }, { status: 500 });
+  }
+}

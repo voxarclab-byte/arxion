@@ -339,3 +339,61 @@
 }
 
 .dark .brand-tile { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16); }
+
+/* Daily digest: compact tables that become cards under 480px */
+@layer components {
+  .dd-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+    line-height: 1.45;
+  }
+  .dd-table th {
+    padding: 0.55rem 0.75rem;
+    background: var(--surface-2);
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-align: left;
+    text-transform: uppercase;
+  }
+  .dd-table td {
+    padding: 0.6rem 0.75rem;
+    border-top: 1px solid var(--line);
+    vertical-align: top;
+  }
+  .dd-table .dd-n { width: 2rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .dd-table .dd-label { width: 8.5rem; color: var(--muted); font-weight: 600; }
+  .dd-table a { color: var(--link); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+  .dd-mnum { display: none; }
+  .dd-wrap {
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--card);
+  }
+  @media (max-width: 480px) {
+    .dd-cards thead { display: none; }
+    .dd-cards, .dd-cards tbody, .dd-cards tr, .dd-cards td { display: block; width: 100%; }
+    .dd-cards tr { padding: 0.5rem 0; border-top: 1px solid var(--line); }
+    .dd-cards tr:first-child { border-top: 0; }
+    .dd-cards td { padding: 0.2rem 0.85rem; border-top: 0; }
+    .dd-cards td[data-label]::before {
+      content: attr(data-label);
+      display: block;
+      color: var(--muted);
+      font-size: 0.6875rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .dd-cards .dd-n { display: none; }
+    .dd-cards .dd-mnum { display: inline; color: var(--muted); }
+    .dd-kv tr, .dd-kv td { display: block; width: 100%; }
+    .dd-kv td { border-top: 0; padding: 0.15rem 0.85rem; }
+    .dd-kv tr { padding: 0.45rem 0; border-top: 1px solid var(--line); }
+    .dd-kv tr:first-child { border-top: 0; }
+    .dd-kv .dd-label { width: auto; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; }
+  }
+}
