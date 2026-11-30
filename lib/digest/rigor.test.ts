@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkEvidence, checkFields, LIMITS, linksIn, unsupportedNumbers } from "./rigor";
+import { checkEvidence, checkFields, genericLimits, LIMITS, linksIn, tidyNumbers, unitProblems, unsupportedNumbers } from "./rigor";
 import { listingWindow, torontoToUtc } from "./time";
 
 const abstract = "We reach 70.0% mean success versus 52.4% for open models across 35 services and 809 tools. Code: https://example.org/proj.";
@@ -39,4 +39,41 @@ test("listing windows follow the 2 PM ET arXiv cutoff", () => {
   assert.equal(tuesday.from.toISOString(), "2026-11-27T19:00:00.000Z");
   assert.equal(tuesday.to.toISOString(), "2026-11-30T19:00:00.000Z");
   assert.equal(torontoToUtc("2026-07-15", 14).toISOString(), "2026-07-15T18:00:00.000Z");
+});
+
+test("catch-up window takes in the previous listing when that digest is missing", () => {
+  const monday = listingWindow("2026-11-30", true);
+  assert.equal(monday.from.toISOString(), "2026-11-25T19:00:00.000Z");
+  assert.equal(monday.to.toISOString(), "2026-11-27T19:00:00.000Z");
+});
+
+test("soft-hype words are flagged as fixable", () => {
+  for (const word of ["drastically", "critical", "crucial", "significantly", "pivotal"]) {
+    const check = checkFields({ why: `A ${word} gain` }, LIMITS, abstract);
+    assert.equal(check.ok, false, word);
+    assert.equal(check.fixable, true, word);
+  }
+  // Allowed when the abstract itself uses the word (e.g. a technical "critical point").
+  assert.equal(checkFields({ why: "Finds the critical batch size" }, LIMITS, "We find the critical batch size").ok, true);
+});
+
+test("word-limit failures are fixable, not fatal", () => {
+  const long = checkFields({ headline: "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen" }, LIMITS, abstract);
+  assert.equal(long.ok, false);
+  assert.equal(long.fixable, true);
+});
+
+test("units and ranges are preserved", () => {
+  assert.deepEqual(unitProblems("45 faster, 84 accuracy", "a 45× speedup and 84% accuracy"), ["45 (needs ×)", "84 (needs %)"]);
+  assert.deepEqual(unitProblems("45x faster at 84%", "a 45× speedup and 84% accuracy"), []);
+  assert.deepEqual(unitProblems("3–30% gains", "gains of 3-30%"), []);
+  assert.equal(checkFields({ keyResult: "over 94-98% success" }, LIMITS, "94-98% success").ok, false);
+  assert.equal(checkFields({ keyResult: "94–98% success" }, LIMITS, "94-98% success").ok, true);
+  assert.equal(tidyNumbers("Qwen2.5-7B: 3-30% and 45x; GPT-4"), "Qwen2.5-7B: 3–30% and 45×; GPT-4");
+});
+
+test("limits must name the stated scope", () => {
+  assert.equal(genericLimits("Tested only on specific tasks and models."), true);
+  assert.equal(genericLimits("Only LIBERO and 2 real-arm tasks; simulation-heavy."), false);
+  assert.equal(genericLimits("Simulation only; no real-robot trials."), false);
 });

@@ -3,7 +3,7 @@ import { getAiConfig } from "../ai";
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** One JSON-returning chat call to the configured OpenAI-compatible provider (Gemini free tier in production). */
-export async function chatJson(system: string, user: string, timeoutMs = 120_000, model?: string): Promise<unknown> {
+export async function chatJson(system: string, user: string, timeoutMs = 120_000, model?: string, attempts = 3): Promise<unknown> {
   const config = getAiConfig();
   if (!config) throw new Error("No AI key is configured, so Arxion will not write a digest.");
   const body = {
@@ -16,11 +16,11 @@ export async function chatJson(system: string, user: string, timeoutMs = 120_000
     response_format: { type: "json_object" },
   };
   let lastError = "";
-  for (let attempt = 0; attempt < 3; attempt += 1) {
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
     const response = await fetch(`${config.base}/chat/completions`, {
       method: "POST",
       headers: { Authorization: `Bearer ${config.key}`, "Content-Type": "application/json" },
-      body: JSON.stringify(attempt === 2 ? { ...body, response_format: undefined } : body),
+      body: JSON.stringify(attempt === 2 && attempts === 3 ? { ...body, response_format: undefined } : body),
       signal: AbortSignal.timeout(timeoutMs),
     });
     if (response.ok) {
@@ -36,6 +36,7 @@ export async function chatJson(system: string, user: string, timeoutMs = 120_000
     }
     // Never echo provider bodies wholesale: they can include request details.
     lastError = `Model request failed (${response.status})`;
+    if (attempts === 1) break;
     if (response.status === 429 || response.status >= 500) await sleep(15_000 * (attempt + 1));
     else if (attempt === 0 && response.status === 400) continue;
     else break;
@@ -47,14 +48,26 @@ export function modelName(): string {
   return getAiConfig()?.model ?? "none";
 }
 
-/** Optional stronger model for ranking/writing (ARXION_DIGEST_MODEL); falls back to ARXION_MODEL if it fails. */
-export async function chatJsonPreferred(system: string, user: string, timeoutMs = 120_000): Promise<{ json: unknown; model: string }> {
-  const preferred = process.env.ARXION_DIGEST_MODEL;
-  if (preferred) {
+/**
+ * Stronger free-tier models for the final ranking, writing and rewrite passes.
+ * ARXION_DIGEST_MODEL is a comma-separated preference list (e.g. "gemini-3.8-flash,gemini-3.6-flash").
+ * Each preferred model gets one quick try (quota errors are not retried); ARXION_MODEL is the fallback.
+ */
+export async function chatJsonPreferred(
+  system: string,
+  user: string,
+  timeoutMs = 120_000,
+  log?: (line: string) => void,
+): Promise<{ json: unknown; model: string }> {
+  const preferred = (process.env.ARXION_DIGEST_MODEL ?? "")
+    .split(",")
+    .map((name) => name.trim())
+    .filter(Boolean);
+  for (const model of preferred) {
     try {
-      return { json: await chatJson(system, user, timeoutMs, preferred), model: preferred };
-    } catch {
-      // Fall through to the default model.
+      return { json: await chatJson(system, user, timeoutMs, model, 1), model };
+    } catch (error) {
+      log?.(`preferred model ${model} unavailable: ${error instanceof Error ? error.message : "error"}`);
     }
   }
   return { json: await chatJson(system, user, timeoutMs), model: modelName() };

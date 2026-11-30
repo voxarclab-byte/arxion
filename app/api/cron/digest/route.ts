@@ -1,6 +1,6 @@
 import { generateDigest } from "@/lib/digest/generate";
 import { readDigest, saveDigest } from "@/lib/digest/store";
-import { isWeekday, torontoDate } from "@/lib/digest/time";
+import { isWeekday, previousWeekday, torontoDate } from "@/lib/digest/time";
 
 export const maxDuration = 300;
 
@@ -28,7 +28,10 @@ export async function GET(request: Request) {
   const started = Date.now();
   const log: string[] = [];
   try {
-    const digest = await generateDigest(date, { log: (line) => log.push(line) });
+    // Catch up one listing when the previous weekday has no digest (first run, or a failed day).
+    const catchParam = url.searchParams.get("catchup");
+    const catchUp = catchParam === "1" ? true : catchParam === "0" ? false : !(await readDigest(previousWeekday(date)));
+    const digest = await generateDigest(date, { log: (line) => log.push(line), catchUp });
     const stored = await saveDigest(digest);
     return Response.json({
       ok: true,

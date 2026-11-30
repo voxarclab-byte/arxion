@@ -58,20 +58,36 @@ function shortDate(date: string): string {
   );
 }
 
+/** The weekday digest before this one (Mon → Fri). */
+export function previousWeekday(date: string): string {
+  let prev = addDays(date, -1);
+  while (!isWeekday(prev)) prev = addDays(prev, -1);
+  return prev;
+}
+
 /**
  * arXiv's submission cutoff is 14:00 US Eastern. A morning digest covers the most recent
  * listing: Mon = Thu→Fri submissions (Sunday-night listing); Tue = Fri→Mon; Wed–Fri = previous day.
+ * With `catchUp` (the previous weekday has no stored digest) the window also takes in that
+ * day's listing, so nothing falls between digests. It never reaches back more than one listing.
  */
-export function listingWindow(date: string): { from: Date; to: Date; label: string; labsFrom: Date } {
+export function listingWindow(date: string, catchUp = false): { from: Date; to: Date; label: string; labsFrom: Date; catchUp: boolean } {
   const day = weekday(date);
   const endDay = day === 1 ? addDays(date, -3) : addDays(date, -1);
-  const startDay = day === 1 ? addDays(date, -4) : day === 2 ? addDays(date, -4) : addDays(date, -2);
-  const labsDay = day === 1 ? addDays(date, -3) : addDays(date, -1);
+  let startDay = day === 1 ? addDays(date, -4) : day === 2 ? addDays(date, -4) : addDays(date, -2);
+  let labsDay = day === 1 ? addDays(date, -3) : addDays(date, -1);
+  if (catchUp) {
+    const prev = previousWeekday(date);
+    const prevDay = weekday(prev);
+    startDay = prevDay === 1 ? addDays(prev, -4) : prevDay === 2 ? addDays(prev, -4) : addDays(prev, -2);
+    labsDay = prevDay === 1 ? addDays(prev, -3) : addDays(prev, -1);
+  }
   return {
     from: torontoToUtc(startDay, 14),
     to: torontoToUtc(endDay, 14),
     label: `${shortDate(startDay)} 2 PM → ${shortDate(endDay)} 2 PM ET`,
     labsFrom: torontoToUtc(labsDay, 6),
+    catchUp,
   };
 }
 
