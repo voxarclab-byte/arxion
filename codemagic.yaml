@@ -1,0 +1,81 @@
+# Free-tier Codemagic personal plan only.
+# Do not enable billing, add a card, or create a Codemagic Team
+# (free macOS minutes are only on a personal account).
+#
+# The iOS project uses Swift Package Manager (ios/App/CapApp-SPM), not CocoaPods.
+# Do not add a cocoapods step or pod install; there is no Podfile.
+workflows:
+  ios-release:
+    name: iOS Release
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    integrations:
+      app_store_connect: arxion_asc
+    environment:
+      # @capacitor/cli 8 refuses to run on Node < 22.
+      node: "22"
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: io.arxion.app
+      vars:
+        BUNDLE_ID: io.arxion.app
+        XCODE_PROJECT: ios/App/App.xcodeproj
+        XCODE_SCHEME: App
+        # Live site loaded inside the Capacitor shell after `cap sync`.
+        CAPACITOR_SERVER_URL: https://arxion-kohl.vercel.app
+    scripts:
+      - name: Install npm dependencies
+        script: |
+          npm ci
+      - name: Sync Capacitor iOS
+        script: |
+          npx cap sync ios
+      - name: Set up code signing
+        script: |
+          xcode-project use-profiles
+      - name: Increment build number from latest TestFlight build
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR/ios/App"
+          # get-latest-testflight-build-number takes the numeric Apple ID.
+          # Resolve it from the bundle id through the arxion_asc integration.
+          # APP_STORE_APPLE_ID may be set in Codemagic to skip the lookup.
+          APPLE_ID="${APP_STORE_APPLE_ID:-}"
+          if [ -z "$APPLE_ID" ]; then
+            APPS_JSON="$(app-store-connect apps list \
+              --bundle-id-identifier "$BUNDLE_ID" \
+              --strict-match-identifier \
+              --json)"
+            APPLE_ID=$(printf '%s' "$APPS_JSON" | python3 -c 'import json,os,sys; raw=sys.stdin.read().strip(); data=json.loads(raw) if raw else []; data=(data.get("data") or data.get("results") or []) if isinstance(data, dict) else data; want=os.environ["BUNDLE_ID"]; ids=[str(i.get("id")) for i in (data if isinstance(data, list) else []) if isinstance(i, dict) and ((i.get("attributes") or {}).get("bundleId") or i.get("bundleId"))==want and i.get("id")]; sys.exit("more than one App Store Connect app matched "+want) if len(ids)>1 else print(ids[0] if ids else "")')
+          fi
+          if [ -z "$APPLE_ID" ]; then
+            echo "No App Store Connect app for $BUNDLE_ID yet; using build number 1."
+            LATEST_BUILD_NUMBER=0
+          else
+            LATEST_BUILD_NUMBER="$(app-store-connect get-latest-testflight-build-number "$APPLE_ID" --platform IOS)"
+            LATEST_BUILD_NUMBER="$(printf '%s' "$LATEST_BUILD_NUMBER" | tr -d '[:space:]')"
+            if [ -z "$LATEST_BUILD_NUMBER" ] || [ "$LATEST_BUILD_NUMBER" = "None" ]; then
+              LATEST_BUILD_NUMBER=0
+            fi
+            case "$LATEST_BUILD_NUMBER" in
+              *[!0-9]*)
+                echo "Unexpected TestFlight build number: $LATEST_BUILD_NUMBER" >&2
+                exit 1
+                ;;
+            esac
+          fi
+          agvtool new-version -all "$((LATEST_BUILD_NUMBER + 1))"
+      - name: Build IPA
+        script: |
+          xcode-project build-ipa \
+            --project "$CM_BUILD_DIR/$XCODE_PROJECT" \
+            --scheme "$XCODE_SCHEME"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        submit_to_app_store: false
