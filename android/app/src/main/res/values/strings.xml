@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Arxion</string>
+    <string name="title_activity_main">Arxion</string>
+    <string name="package_name">io.arxion.app</string>
+    <string name="custom_url_scheme">io.arxion.app</string>
+</resources>

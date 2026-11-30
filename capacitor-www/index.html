@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Arxion</title>
+    <style>
+      :root { color-scheme: light; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background: #f4f1ea;
+        color: #1a1714;
+        font-family: "Segoe UI", sans-serif;
+        padding: 32px 20px calc(32px + env(safe-area-inset-bottom));
+      }
+      main { max-width: 34rem; }
+      h1 { font-family: Georgia, serif; font-size: 2.4rem; font-weight: 560; letter-spacing: -0.03em; margin: 0.4rem 0; }
+      p { font-size: 1.125rem; line-height: 1.5; color: #3a342c; }
+      .mark { width: 56px; height: 56px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <svg class="mark" viewBox="0 0 100 100" aria-hidden="true">
+        <path d="M18 68c0-18 13-34 32-34s32 16 32 34" fill="none" stroke="#1a1714" stroke-width="5" stroke-linecap="round"/>
+        <circle cx="50" cy="30" r="4.5" fill="#7a3f22"/>
+        <path d="M32 78h36" stroke="#1a1714" stroke-width="3.4" stroke-linecap="round"/>
+      </svg>
+      <p>Arxion</p>
+      <h1>Point this app at the live site.</h1>
+      <p>This screen is the bundled fallback. Store builds should set <code>CAPACITOR_SERVER_URL</code> to the deployed Arxion origin and run <code>npx cap sync</code>. The web app then runs inside the native shell, with on-device reminders, haptics, and the share sheet.</p>
+      <p>Saved papers stay on the device once the site has been opened. Arxion does not invent papers on this screen.</p>
+      <p>© 2026 Polarify Consulting Inc.</p>
+    </main>
+  </body>
+</html>
