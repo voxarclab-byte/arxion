@@ -4,6 +4,12 @@
 #
 # The iOS project uses Swift Package Manager (ios/App/CapApp-SPM), not CocoaPods.
 # Do not add a cocoapods step or pod install; there is no Podfile.
+#
+# Signing: do not use environment.ios_signing here. That looks up profiles
+# uploaded under Codemagic > Code signing identities and failed build #1 with
+# "No matching profiles found". Instead, fetch signing files from Apple at
+# build time via the arxion_asc integration plus the CERTIFICATE_PRIVATE_KEY
+# secret in the code-signing env group (RSA key of Distribution cert 9998VUTVW7).
 workflows:
   ios-release:
     name: iOS Release
@@ -12,12 +18,11 @@ workflows:
     integrations:
       app_store_connect: arxion_asc
     environment:
+      groups:
+        - code-signing
       # @capacitor/cli 8 refuses to run on Node < 22.
       node: "22"
       xcode: latest
-      ios_signing:
-        distribution_type: app_store
-        bundle_identifier: io.arxion.app
       vars:
         BUNDLE_ID: io.arxion.app
         XCODE_PROJECT: ios/App/App.xcodeproj
@@ -31,9 +36,6 @@ workflows:
       - name: Sync Capacitor iOS
         script: |
           npx cap sync ios
-      - name: Set up code signing
-        script: |
-          xcode-project use-profiles
       - name: Increment build number from latest TestFlight build
         script: |
           set -euo pipefail
@@ -41,6 +43,8 @@ workflows:
           # get-latest-testflight-build-number takes the numeric Apple ID.
           # Resolve it from the bundle id through the arxion_asc integration.
           # APP_STORE_APPLE_ID may be set in Codemagic to skip the lookup.
+          # Run this before use-profiles: agvtool rewrites project.pbxproj
+          # and would drop the signing settings applied below.
           APPLE_ID="${APP_STORE_APPLE_ID:-}"
           if [ -z "$APPLE_ID" ]; then
             APPS_JSON="$(app-store-connect apps list \
@@ -66,6 +70,19 @@ workflows:
             esac
           fi
           agvtool new-version -all "$((LATEST_BUILD_NUMBER + 1))"
+      - name: Set up keychain
+        script: keychain initialize
+      - name: Fetch signing files
+        script: |
+          app-store-connect fetch-signing-files "$BUNDLE_ID" \
+            --type IOS_APP_STORE \
+            --strict-match-identifier \
+            --create
+      - name: Add certificates to keychain
+        script: keychain add-certificates
+      - name: Set up code signing
+        script: |
+          xcode-project use-profiles
       - name: Build IPA
         script: |
           xcode-project build-ipa \
